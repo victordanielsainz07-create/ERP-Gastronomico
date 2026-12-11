@@ -17,6 +17,8 @@ if (process.env.JWT_SECRET.length < 32) {
 
 module.exports = {
   port: Number(process.env.PORT) || 4000,
+  // Saltos de proxy de confianza: 1 = Nginx (instancia única), 2 = balanceador + Nginx
+  trustProxy: Number(process.env.TRUST_PROXY) || 1,
   nodeEnv: process.env.NODE_ENV || 'development',
   isProd: process.env.NODE_ENV === 'production',
   isTest: process.env.NODE_ENV === 'test',
