@@ -14,3 +14,6 @@ backend/prisma/datos/restaurante.json
 .netlify/
 .vercel/
 backend/prisma/datos/restaurante.respaldo.json
+
+# Paquetes de despliegue de Elastic Beanstalk (se generan con deploy/elastic-beanstalk/empaquetar.sh)
+deploy/elastic-beanstalk/*.zip
