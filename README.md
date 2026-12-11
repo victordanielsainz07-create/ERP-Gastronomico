@@ -463,6 +463,56 @@ Orden: 1) backend en Vercel → copia su URL; 2) frontend en Netlify con `VITE_A
 - `DATABASE_URL` debe ser la del *Transaction pooler* de Supabase (puerto 6543, `?pgbouncer=true&connection_limit=1`).
 - `VITE_API_URL` se incrusta al compilar: si la cambias, vuelve a desplegar en Netlify.
 
+### Despliegue individual en AWS Elastic Beanstalk (Alumno 4)
+
+**URL en producción:** http://erp-gastronomico-victor.us-east-1.elasticbeanstalk.com
+
+En Elastic Beanstalk se despliega **el sistema completo en un solo entorno Node.js**. Express sirve la API en `/api` y, desde la misma URL, el build de React (carpeta `public/` del paquete). Por eso el frontend usa `VITE_API_URL=/api` y no hay problemas de CORS. La base de datos sigue en Supabase (PostgreSQL en la nube).
+
+```
+Navegador ──HTTP──► Elastic Beanstalk (us-east-1)
+                    ├─ Nginx (proxy inverso, puerto 80)
+                    └─ Node.js 22 · Express (puerto 8080)
+                         ├─ /api/*  → rutas, servicios, Prisma ──► Supabase PostgreSQL
+                         └─ /*      → React (SPA, index.html)
+                                         └─ Supabase Realtime (wss, opcional)
+```
+
+| Parámetro | Valor |
+|---|---|
+| Aplicación / entorno | `erp-gastronomico` / `erp-gastronomico-prod` |
+| Plataforma | Node.js 22 en Amazon Linux 2023 |
+| Tipo de entorno | Instancia única (capa gratuita): `t3.micro` |
+| Escalabilidad | Grupo de Auto Scaling mínimo 1 / máximo 1. Para escalar se cambia a «Con balanceo de carga» y se sube el máximo en *Configuración → Capacidad* |
+| Salud y registros | Informe de salud mejorado; logs enviados a CloudWatch (7 días) |
+| Roles IAM | `aws-elasticbeanstalk-service-role` y perfil de instancia `aws-elasticbeanstalk-ec2-role` |
+
+**Variables de entorno** (*Configuración → Actualizaciones, monitoreo y registro → Propiedades del entorno*):
+
+| Variable | Valor en Elastic Beanstalk |
+|---|---|
+| `NODE_ENV` | `production` |
+| `DATABASE_URL`, `DIRECT_URL` | Conexiones de Supabase (secretas) |
+| `JWT_SECRET` | Generado aleatoriamente para este despliegue (secreto) |
+| `JWT_EXPIRES_IN` / `BCRYPT_SALT_ROUNDS` | `8h` / `10` |
+| `CORS_ORIGIN` | `http://erp-gastronomico-victor.us-east-1.elasticbeanstalk.com` |
+| `TRUST_PROXY` | `1` (Nginx). Con balanceador de carga: `2` |
+| `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | Tiempo real (opcional, secretas) |
+| `PORT` | La define Elastic Beanstalk (8080) |
+
+**Cómo volver a desplegar**
+
+1. Genera el paquete desde la raíz del repo (Git Bash o WSL): `bash deploy/elastic-beanstalk/empaquetar.sh`. Crea `deploy/elastic-beanstalk/erp-gastronomico-eb-AAAAMMDD-HHMM.zip`, con la API, el build de React, `package.json` y `Procfile`. Nunca incluye `.env`.
+2. Súbelo en la consola: *Elastic Beanstalk → erp-gastronomico-prod → Cargar e implementar*. Otra opción es subirlo a CloudShell junto con `eb-cloudshell.sh` y ejecutar:
+   ```bash
+   source eb-cloudshell.sh && nueva_version erp-gastronomico-eb-AAAAMMDD-HHMM.zip
+   ```
+3. La primera vez, el script crea todo con `roles`, `aplicacion`, `secretos` (pide las URLs sin mostrarlas) y `entorno`. `limpiar` elimina el entorno.
+
+Notas:
+- `prisma` está en `dependencies` porque Elastic Beanstalk instala sin dependencias de desarrollo, y `postinstall` necesita `prisma generate`.
+- La URL por defecto de Elastic Beanstalk es **HTTP**. En ella no se instalan ni el service worker (modo sin internet) ni la impresión USB directa, porque los navegadores los exigen con HTTPS. La impresión por el diálogo del navegador sí funciona.
+
 ## 🤝 Trabajo en equipo con Git
 
 El docente revisa **commits frecuentes y colaborativos**. Flujo sugerido:
